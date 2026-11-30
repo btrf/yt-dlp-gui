@@ -164,6 +164,46 @@ def parse_progress_line(line: str) -> ProgressUpdate | None:
     return None
 
 
+def progress_from_hook(data: object) -> ProgressUpdate:
+    """Build an update from a yt-dlp ``progress_hooks`` dict.
+
+    The Android build drives yt-dlp in-process instead of parsing its output,
+    so progress arrives as Python dicts rather than ``--progress-template``
+    JSON lines.
+    """
+    if not isinstance(data, dict):
+        return ProgressUpdate()
+    info = data.get("info_dict") if isinstance(data.get("info_dict"), dict) else {}
+    status = str(data.get("status") or "")
+
+    total_bytes = data.get("total_bytes") or data.get("total_bytes_estimate")
+    downloaded = data.get("downloaded_bytes") or 0
+    percent: float | None = None
+    if total_bytes:
+        try:
+            percent = max(0.0, min(100.0, float(downloaded) / float(total_bytes) * 100.0))
+        except (TypeError, ValueError, ZeroDivisionError):
+            percent = None
+
+    stage = ""
+    if status == "finished":
+        stage = "Finished"
+        percent = 100.0
+    elif status == "downloading":
+        stage = "Downloading"
+
+    speed_text = format_bytes(data.get("speed"))
+    return ProgressUpdate(
+        percent=percent,
+        speed=f"{speed_text}/s" if speed_text else "",
+        eta=format_eta(data.get("eta")),
+        total=format_bytes(total_bytes),
+        filename=str(data.get("filename") or data.get("tmpfilename") or ""),
+        title=str(info.get("title") or ""),
+        stage=stage,
+    )
+
+
 def _parse_progress_json(payload: str) -> ProgressUpdate | None:
     title = ""
     if TITLE_SEPARATOR in payload:

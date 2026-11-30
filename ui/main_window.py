@@ -9,8 +9,8 @@ import sys
 import time
 import weakref
 
-from PyQt6.QtCore import QEvent, QObject, QProcess, QSize, Qt, QTimer, QUrl
-from PyQt6.QtGui import (
+from qtcompat.QtCore import QEvent, QObject, QProcess, QSize, Qt, QTimer, QUrl
+from qtcompat.QtGui import (
     QAction,
     QActionGroup,
     QDesktopServices,
@@ -18,7 +18,7 @@ from PyQt6.QtGui import (
     QKeySequence,
     QShortcut,
 )
-from PyQt6.QtWidgets import (
+from qtcompat.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QCheckBox,
@@ -62,10 +62,11 @@ from core.command_builder import (
     build_command,
     normalize_format,
 )
-from core.config import AppConfig, is_writable_dir, save_config
+from core.config import AppConfig, is_android, is_writable_dir, save_config
 from core.file_log import FileLog
 from core.progress import ProgressUpdate, decode_line, split_lines
-from core.runner import DownloadRunner, hide_console_window
+from core.runner import create_runner, hide_console_window
+from core.ytdlp_env import ytdlp_available, ytdlp_version
 from ui.dialogs import (
     AboutDialog,
     BatchResult,
@@ -213,10 +214,15 @@ class MainWindow(QMainWindow):
         if icon_path and os.path.isfile(icon_path):
             self.setWindowIcon(QIcon(icon_path))
         self.setAcceptDrops(True)
-        self.setMinimumSize(QSize(600, 480))
-        self.resize(900, 620)
+        self._android = is_android()
+        if self._android:
+            # A phone screen is much smaller than the 900x620 desktop window.
+            self.setMinimumSize(QSize(320, 420))
+        else:
+            self.setMinimumSize(QSize(600, 480))
+            self.resize(900, 620)
 
-        self.runner = DownloadRunner(file_log, self)
+        self.runner = create_runner(file_log, self)
         self.runner.progress.connect(self._on_progress)
         self.runner.log.connect(self._append_log)
         self.runner.title.connect(self._on_video_title)
@@ -868,8 +874,12 @@ class MainWindow(QMainWindow):
     def _fill_cookies_combo(self) -> None:
         current = self.cookies_combo.currentData() or ""
         choices = [("", self.i18n.t("cookies_none"))]
-        choices.extend((key, key) for key in COOKIE_BROWSERS)
-        self._fill_combo(self.cookies_combo, choices, current)
+        if not self._android:
+            choices.extend((key, key) for key in COOKIE_BROWSERS)
+        self._fill_combo(self.cookies_combo, choices, current if not self._android else "")
+        # There are no desktop browsers on Android, so the option is hidden.
+        self.cookies_combo.setVisible(not self._android)
+        self.label_cookies.setVisible(not self._android)
 
     def _fill_scope_combo(self) -> None:
         current = self.playlist_scope_combo.currentData() or "all"
@@ -1257,6 +1267,12 @@ class MainWindow(QMainWindow):
         folder = os.path.dirname(self.config.config_path) or self.config.launch_dir
         if not os.path.isdir(folder):
             folder = self.config.launch_dir
+        if self._android:
+            # No file manager is guaranteed to handle file:// links on Android.
+            QMessageBox.information(
+                self, self.i18n.t("dlg_info"), self.i18n.t("config_folder", path=folder)
+            )
+            return
         QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
 
     def _open_url(self, url: str) -> None:
@@ -1520,7 +1536,7 @@ class MainWindow(QMainWindow):
         return True
 
     def _check_ready(self, url: str) -> bool:
-        if not os.path.isfile(self.config.yt_dlp_path):
+        if not self._android and not os.path.isfile(self.config.yt_dlp_path):
             self._ytdlp_ok = False
             QMessageBox.critical(
                 self,
@@ -1833,7 +1849,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------- tray/ver
     def _setup_tray(self) -> None:
-        if not QSystemTrayIcon.isSystemTrayAvailable():
+        if self._android or not QSystemTrayIcon.isSystemTrayAvailable():
             return
         self._tray = QSystemTrayIcon(self.windowIcon(), self)
         self._tray.setToolTip(self.base_title)
@@ -1866,6 +1882,9 @@ class MainWindow(QMainWindow):
 
     def _fetch_ytdlp_version(self) -> None:
         self._ytdlp_version = ""
+        if self._android:
+            self._ytdlp_version = ytdlp_version()
+            return
         if not os.path.isfile(self.config.yt_dlp_path):
             return
         process = QProcess(self)
@@ -1883,7 +1902,7 @@ class MainWindow(QMainWindow):
 
     def _fetch_ffmpeg_version(self) -> None:
         self._ffmpeg_version = ""
-        if not os.path.isfile(self.config.ffmpeg_path):
+        if self._android or not os.path.isfile(self.config.ffmpeg_path):
             return
         process = QProcess(self)
         process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
@@ -1903,6 +1922,11 @@ class MainWindow(QMainWindow):
         self._ffmpeg_process = None
 
     def update_ytdlp(self) -> None:
+        if self._android:
+            QMessageBox.information(
+                self, self.i18n.t("dlg_info"), self.i18n.t("update_unavailable")
+            )
+            return
         if not os.path.isfile(self.config.yt_dlp_path):
             QMessageBox.critical(
                 self,
@@ -1961,6 +1985,9 @@ class MainWindow(QMainWindow):
     def _validate_environment(self, announce: bool = False) -> None:
         if announce:
             self._log_event(self.i18n.t("env_check_started"))
+        if self._android:
+            self._validate_android_environment(announce)
+            return
         messages: list[str] = []
         ytdlp_missing = not os.path.isfile(self.config.yt_dlp_path)
         if ytdlp_missing:
@@ -1990,6 +2017,34 @@ class MainWindow(QMainWindow):
         # that can be dismissed and forgotten.
         self.env_text.setText("\n".join(messages))
         self.env_download_btn.setVisible(ytdlp_missing)
+        self.env_banner.setVisible(True)
+
+    def _validate_android_environment(self, announce: bool) -> None:
+        """Android has no executables to check: yt-dlp is an imported package."""
+        messages: list[str] = []
+        available = ytdlp_available()
+        if not available:
+            messages.append(self.i18n.t("missing_ytdlp", path="yt-dlp"))
+        path = self.path_entry.text().strip() or self.config.default_download_path
+        if not is_writable_dir(path):
+            messages.append(self.i18n.t("path_not_writable", path=path))
+        if not self.config.ffmpeg_path:
+            # Not an error: the runner falls back to a progressive stream.
+            self._log_event(self.i18n.t("android_no_ffmpeg"))
+
+        self._ytdlp_ok = available
+        self.download_btn.setEnabled(available)
+        # An APK cannot replace its own yt-dlp: updates ship with the app.
+        self.update_action.setEnabled(False)
+        if not messages:
+            self.env_banner.setVisible(False)
+            if announce:
+                self._log_event(self.i18n.t("env_check_ok"))
+            return
+        for message in messages:
+            self._log_event(message)
+        self.env_text.setText("\n".join(messages))
+        self.env_download_btn.setVisible(False)
         self.env_banner.setVisible(True)
 
     def download_ytdlp(self) -> None:

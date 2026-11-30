@@ -70,6 +70,31 @@ Release builds ship working binaries, so nothing has to be installed:
 
 FFmpeg is distributed under the GPLv3; the license text is bundled as `bin/FFMPEG-LICENSE.txt`.
 
+## Android
+
+The same `core/` and `ui/` code is packaged as an Android APK with PySide6
+(the only Qt for Python binding that ships Android wheels) and
+python-for-android. On Android yt-dlp is bundled as a Python package and runs
+in-process, because an APK cannot execute a bundled `yt-dlp` binary.
+
+Build with Docker on Windows (the toolchain itself only runs on Linux):
+
+```powershell
+powershell -File android/build-docker.ps1
+```
+
+The APK is written to `dist/yt-dlp-gui-aarch64.apk`; use
+`-Arch x86_64` for an emulator build. On Linux/WSL run `android/build.sh`
+directly. The first build downloads the Android SDK, the NDK and the PySide6
+Android wheels (several GB); later builds reuse `android/build`.
+
+Android differences:
+
+- downloads go to `/storage/emulated/0/Download` when the app has "All files
+  access", otherwise to the app's private `Downloads` folder;
+- yt-dlp is updated together with the app, the update action only explains that;
+- tray icon, desktop notifications and `--cookies-from-browser` are not available.
+
 ## Development
 
 ```powershell
@@ -86,6 +111,9 @@ yt_dlp_gui_qt.py        entry point (also supports --self-test)
 core/command_builder.py yt-dlp argv construction (pure, unit-tested)
 core/progress.py        parsing of yt-dlp progress output
 core/runner.py          QProcess-based, non-blocking download runner
+core/android_runner.py  in-process yt-dlp runner used by the Android build
+qtcompat/               Qt binding layer (PyQt6 on desktop, PySide6 on Android)
+android/                APK build (python-for-android, Docker, CI workflow)
 core/config.py          portable config loading/saving
 ui/main_window.py       the window
 ui/dialogs.py           about / templates / batch summary

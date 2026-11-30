@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-from PyQt6.QtCore import QByteArray, QSettings
+from qtcompat.QtCore import QByteArray, QSettings
 
 from core.config import read_json, write_json
 

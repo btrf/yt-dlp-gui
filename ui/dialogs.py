@@ -5,9 +5,9 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from PyQt6.QtCore import Qt, QUrl, pyqtSignal
-from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import (
+from qtcompat.QtCore import Qt, QUrl, pyqtSignal
+from qtcompat.QtGui import QDesktopServices
+from qtcompat.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QCheckBox,

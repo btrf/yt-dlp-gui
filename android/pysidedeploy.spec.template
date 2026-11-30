@@ -1,0 +1,23 @@
+# pyside6-android-deploy configuration (see `android/build.sh`).
+#
+# The build script fills in the wheel paths and the architecture. Only a
+# debug build is produced: it is a normal, sideloadable APK, while a release
+# build would produce an .aab for Google Play.
+[app]
+title = yt-dlp GUI
+input_file = main.py
+icon = icon.png
+
+[python]
+android_packages = buildozer==1.6.0,cython==0.29.33
+
+[qt]
+modules = QtCore,QtGui,QtWidgets
+
+[android]
+wheel_pyside = @WHEEL_PYSIDE@
+wheel_shiboken = @WHEEL_SHIBOKEN@
+
+[buildozer]
+mode = debug
+arch = @ARCH@

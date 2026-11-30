@@ -10,9 +10,10 @@ import os
 import subprocess
 import sys
 
-from PyQt6.QtCore import QObject, QProcess, QTimer, pyqtSignal
+from qtcompat.QtCore import QObject, QProcess, QTimer, pyqtSignal
 
 from .command_builder import PROGRESS_MARKER
+from .config import is_android
 from .file_log import FileLog
 from .progress import ProgressUpdate, decode_line, parse_progress_line, split_lines
 
@@ -219,3 +220,16 @@ class DownloadRunner(QObject):
             except OSError:
                 pass
         self._process.kill()
+
+
+def create_runner(file_log: FileLog | None = None, parent: QObject | None = None):
+    """Return the runner for this platform.
+
+    Desktop builds drive the bundled ``yt-dlp`` executable through QProcess;
+    Android runs yt-dlp in-process (see :mod:`core.android_runner`).
+    """
+    if is_android():
+        from .android_runner import AndroidRunner
+
+        return AndroidRunner(file_log, parent)
+    return DownloadRunner(file_log, parent)

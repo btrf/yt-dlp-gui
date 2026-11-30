@@ -11,6 +11,70 @@ from dataclasses import dataclass
 CONFIG_FILENAME = "yt-dlp-gui.json"
 BIN_FILES = ("yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe")
 
+# Android has no executable files next to the app: yt-dlp is imported as a
+# Python package and ffmpeg (when bundled) lives in the APK's native lib dir.
+ANDROID_BIN_FILES = ("yt-dlp", "libffmpeg.so", "libffprobe.so")
+ANDROID_SHARED_DOWNLOADS = "/storage/emulated/0/Download"
+
+
+def is_android() -> bool:
+    """True when running inside an Android APK (python-for-android)."""
+    return sys.platform == "android" or "ANDROID_ARGUMENT" in os.environ
+
+
+def android_private_dir() -> str:
+    """Writable per-app directory; python-for-android exports it as ANDROID_PRIVATE."""
+    for name in ("ANDROID_PRIVATE", "ANDROID_APP_PATH"):
+        value = os.environ.get(name, "")
+        if value:
+            return value
+    return os.path.expanduser("~")
+
+
+def android_native_lib_dir() -> str:
+    """Directory of the APK's native libraries (where bundled ffmpeg would be).
+
+    Android 10+ forbids executing files from the app's data directory, but
+    libraries unpacked from the APK stay executable, so bundled binaries are
+    shipped as ``lib*.so`` there. The directory is found through
+    ``/proc/self/maps`` because it contains a random install hash.
+    """
+    try:
+        with open("/proc/self/maps", "r", encoding="utf-8", errors="replace") as maps:
+            for line in maps:
+                if "libpython" in line:
+                    path = line.rsplit(None, 1)[-1]
+                    if path.startswith("/"):
+                        return os.path.dirname(path)
+    except OSError:
+        pass
+    return ""
+
+
+def android_executable(name: str) -> str:
+    """Return a runnable path for a tool bundled as ``lib<name>.so``.
+
+    Android 10+ refuses to execute files from the app's data directory, but
+    libraries unpacked from the APK stay executable. A symlink in the private
+    directory points at the real file in the native library directory, which
+    Android does allow to run. Returns ``""`` when the tool is not bundled.
+    """
+    lib_dir = android_native_lib_dir()
+    if not lib_dir:
+        return ""
+    source = os.path.join(lib_dir, f"lib{name}.so")
+    if not os.path.isfile(source):
+        return ""
+    target = os.path.join(android_private_dir(), "bin", name)
+    try:
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        if os.path.lexists(target):
+            os.unlink(target)
+        os.symlink(source, target)
+    except OSError:
+        return ""
+    return target
+
 
 @dataclass
 class AppConfig:
@@ -24,6 +88,9 @@ class AppConfig:
 
 def default_dirs() -> tuple[str, str]:
     """Return ``(launch_dir, resource_dir)`` for onefile and source runs."""
+    if is_android():
+        package_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        return android_private_dir(), package_dir
     if getattr(sys, "frozen", False):
         executable = os.path.abspath(sys.executable)
         launch_dir = os.path.dirname(executable)
@@ -34,8 +101,15 @@ def default_dirs() -> tuple[str, str]:
 
 
 def home_downloads(home: str | os.PathLike[str] | None = None) -> str:
-    base = os.fspath(home) if home else os.path.expanduser("~")
-    return os.path.join(base, "Downloads")
+    if home:
+        return os.path.join(os.fspath(home), "Downloads")
+    if is_android():
+        # Shared storage is only writable with "All files access"; the app
+        # private folder always works and is used as a fallback.
+        if os.path.isdir(ANDROID_SHARED_DOWNLOADS):
+            return ANDROID_SHARED_DOWNLOADS
+        return os.path.join(android_private_dir(), "Downloads")
+    return os.path.join(os.path.expanduser("~"), "Downloads")
 
 
 def is_writable_dir(path: str) -> bool:
@@ -63,12 +137,23 @@ def load_config(
         launch_dir = launch_dir or detected_launch
         resource_dir = resource_dir or detected_resource
 
-    config = {
-        "yt_dlp_path": os.path.join(resource_dir, "bin", BIN_FILES[0]),
-        "ffmpeg_path": os.path.join(resource_dir, "bin", BIN_FILES[1]),
-        "ffprobe_path": os.path.join(resource_dir, "bin", BIN_FILES[2]),
-        "default_download_path": home_downloads(home),
-    }
+    if is_android():
+        config = {
+            # yt-dlp runs in-process on Android; the name is only shown in the UI.
+            "yt_dlp_path": ANDROID_BIN_FILES[0],
+            # ffmpeg/ffprobe are optional: without them yt-dlp can still save
+            # muxed formats, but merging and audio conversion are disabled.
+            "ffmpeg_path": android_executable("ffmpeg"),
+            "ffprobe_path": android_executable("ffprobe"),
+            "default_download_path": home_downloads(home),
+        }
+    else:
+        config = {
+            "yt_dlp_path": os.path.join(resource_dir, "bin", BIN_FILES[0]),
+            "ffmpeg_path": os.path.join(resource_dir, "bin", BIN_FILES[1]),
+            "ffprobe_path": os.path.join(resource_dir, "bin", BIN_FILES[2]),
+            "default_download_path": home_downloads(home),
+        }
 
     # Settings are always written next to the executable, never into a bundled
     # (_MEIPASS) directory. Read the bundled file first, then let the portable
@@ -88,9 +173,13 @@ def load_config(
                 config[key] = os.path.normpath(os.path.join(config_dir, value))
 
     download_path = os.path.expanduser(str(config.get("default_download_path") or ""))
-    if not os.path.isdir(download_path):
-        fallback = home_downloads(home)
-        download_path = fallback if os.path.isdir(fallback) else launch_dir
+    if not is_writable_dir(download_path):
+        candidates = [home_downloads(home)]
+        if is_android():
+            candidates.append(os.path.join(launch_dir, "Downloads"))
+        download_path = next(
+            (candidate for candidate in candidates if is_writable_dir(candidate)), launch_dir
+        )
     config["default_download_path"] = download_path
 
     return AppConfig(

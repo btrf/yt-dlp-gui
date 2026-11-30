@@ -1,0 +1,77 @@
+"""Patch the installed pyside6-android-deploy for this project.
+
+The deploy tool hard-codes a few values that the project cannot express
+through ``pysidedeploy.spec``:
+
+* Android permissions are derived only from Qt's own dependency manifests,
+  so the app would not be allowed to use the network;
+* the buildozer package name is copied from the window title, but a launcher
+  label with spaces and a dash is not a valid Java package name.
+
+The patch is applied to the installed copy inside the build environment, is
+idempotent, and fails loudly when the upstream source changes, so a PySide6
+upgrade cannot silently produce a broken APK.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+# INTERNET is needed to reach the video sites; the storage permissions let the
+# app write into the shared Download folder on Android 10 and older. On newer
+# Android the user must grant "All files access" manually, otherwise the app
+# falls back to its private folder (see core/config.py).
+PERMISSIONS = {
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.READ_EXTERNAL_STORAGE",
+    "android.permission.WRITE_EXTERNAL_STORAGE",
+}
+
+PACKAGE_NAME = "ytdlpgui"
+
+PERMISSIONS_MARKER = 'self.set_value("app", "android.permissions", permissions)'
+PERMISSIONS_PATCH = (
+    f"permissions.update({sorted(PERMISSIONS)!r})\n"
+    "        " + PERMISSIONS_MARKER
+)
+NAME_MARKER = 'self.set_value("app", "package.name", pysidedeploy_config.title)'
+NAME_PATCH = f'self.set_value("app", "package.name", "{PACKAGE_NAME}")'
+
+
+def buildozer_source() -> Path:
+    spec = importlib.util.find_spec("PySide6.scripts.android_deploy")
+    if spec is None or not spec.origin:
+        raise SystemExit("error: pyside6-android-deploy is not installed")
+    return Path(spec.origin).parent / "deploy_lib" / "android" / "buildozer.py"
+
+
+def main() -> int:
+    path = buildozer_source()
+    source = path.read_text(encoding="utf-8")
+
+    replacements = (
+        (PERMISSIONS_MARKER, PERMISSIONS_PATCH),
+        (NAME_MARKER, NAME_PATCH),
+    )
+    for marker, replacement in replacements:
+        if replacement in source:
+            continue
+        count = source.count(marker)
+        if count != 1:
+            raise SystemExit(
+                f"error: {path} no longer matches the expected source "
+                f"({count} occurrences of {marker!r}); "
+                "update android/patch_deploy.py for this PySide6 version"
+            )
+        source = source.replace(marker, replacement)
+
+    path.write_text(source, encoding="utf-8")
+    print(f"==> Patched {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

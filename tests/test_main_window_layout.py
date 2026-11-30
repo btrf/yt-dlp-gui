@@ -2,10 +2,10 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QByteArray, Qt  # noqa: E402
-from PyQt6.QtGui import QKeySequence  # noqa: E402
-from PyQt6.QtTest import QTest  # noqa: E402
-from PyQt6.QtWidgets import QApplication  # noqa: E402
+from qtcompat.QtCore import QByteArray, Qt  # noqa: E402
+from qtcompat.QtGui import QKeySequence  # noqa: E402
+from qtcompat.QtTest import QTest  # noqa: E402
+from qtcompat.QtWidgets import QApplication  # noqa: E402
 
 from core.config import AppConfig  # noqa: E402
 from core.file_log import FileLog  # noqa: E402

@@ -2,7 +2,7 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtWidgets import QApplication  # noqa: E402
+from qtcompat.QtWidgets import QApplication  # noqa: E402
 from ui import dialogs  # noqa: E402
 from ui.dialogs import APP_NAME, DONATE_URL, WEBSITE_URL, AboutDialog  # noqa: E402
 from ui.i18n import I18n  # noqa: E402

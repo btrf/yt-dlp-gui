@@ -1,7 +1,7 @@
 import json
 import sys
 
-from PyQt6.QtCore import QCoreApplication, QEventLoop, QTimer
+from qtcompat.QtCore import QCoreApplication, QEventLoop, QTimer
 
 from core.command_builder import PROGRESS_MARKER, TITLE_SEPARATOR
 from core.runner import DownloadRunner

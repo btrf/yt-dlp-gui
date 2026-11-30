@@ -6,6 +6,8 @@ import os
 import tempfile
 import time
 
+from .config import android_private_dir, is_android
+
 
 class FileLog:
     """Append-only log with simple size-based rotation."""
@@ -19,6 +21,8 @@ class FileLog:
 
     @staticmethod
     def default_path() -> str:
+        if is_android():
+            return os.path.join(android_private_dir(), "yt-dlp-gui.log")
         return os.path.join(tempfile.gettempdir(), "yt-dlp-gui", "yt-dlp-gui.log")
 
     @classmethod

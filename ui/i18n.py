@@ -173,6 +173,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "dlg_error": "Error",
         "dlg_warning": "Warning",
         "dlg_info": "Info",
+        "config_folder": "Settings and logs are stored in:\n{path}",
         "dlg_confirm": "Confirm",
         "yes": "Yes",
         "no": "No",
@@ -256,6 +257,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "update_done": "yt-dlp update finished (code {code}).",
         "update_failed": "yt-dlp update failed (code {code}).",
         "update_no_binary": "yt-dlp was not found, cannot update.",
+        "update_unavailable": (
+            "yt-dlp is built into the Android app and is updated together with it."
+        ),
+        "android_no_ffmpeg": (
+            "ffmpeg is not bundled: downloads use a single progressive stream "
+            "and audio is not converted."
+        ),
         "ytdlp_version": "yt-dlp {version}",
         "ytdlp_version_unknown": "yt-dlp: version unknown",
         "ffmpeg_version": "FFmpeg {version}",
@@ -431,6 +439,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "dlg_error": "Ошибка",
         "dlg_warning": "Внимание",
         "dlg_info": "Информация",
+        "config_folder": "Настройки и журнал хранятся в папке:\n{path}",
         "dlg_confirm": "Подтверждение",
         "yes": "Да",
         "no": "Нет",
@@ -515,6 +524,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "update_done": "Обновление yt-dlp завершено (код {code}).",
         "update_failed": "Не удалось обновить yt-dlp (код {code}).",
         "update_no_binary": "yt-dlp не найден, обновление невозможно.",
+        "update_unavailable": (
+            "yt-dlp встроен в Android-приложение и обновляется вместе с ним."
+        ),
+        "android_no_ffmpeg": (
+            "ffmpeg не встроен: загрузка идёт одним progressive-потоком, "
+            "аудио не конвертируется."
+        ),
         "ytdlp_version": "yt-dlp {version}",
         "ytdlp_version_unknown": "yt-dlp: версия неизвестна",
         "ffmpeg_version": "FFmpeg {version}",

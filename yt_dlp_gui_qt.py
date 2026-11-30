@@ -12,11 +12,11 @@ import shutil
 import sys
 import tempfile
 
-from PyQt6.QtCore import QLocale
-from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import QApplication
+from qtcompat.QtCore import QLocale
+from qtcompat.QtGui import QIcon
+from qtcompat.QtWidgets import QApplication
 
-from core.config import CONFIG_FILENAME, default_dirs, load_config
+from core.config import CONFIG_FILENAME, default_dirs, is_android, load_config
 from core.file_log import FileLog
 from ui.i18n import I18n, normalize_language
 from ui.main_window import MainWindow
@@ -94,7 +94,12 @@ def main() -> int:
         app.setWindowIcon(QIcon(icon_path))
 
     window = build_window()
-    window.show()
+    if is_android():
+        # Phones have no window decorations: the download form needs the
+        # whole screen.
+        window.showMaximized()
+    else:
+        window.show()
     return app.exec()
 
 

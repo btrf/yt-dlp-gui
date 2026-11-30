@@ -6,9 +6,9 @@ it is immediately distinguishable from the secondary buttons around it.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QApplication, QPushButton
+from qtcompat.QtCore import Qt
+from qtcompat.QtGui import QColor, QPalette
+from qtcompat.QtWidgets import QApplication, QPushButton
 
 THEME_SYSTEM = "system"
 THEME_LIGHT = "light"

@@ -1,6 +1,6 @@
 import json
 
-from PyQt6.QtCore import QByteArray, QSettings  # noqa: E402
+from qtcompat.QtCore import QByteArray, QSettings  # noqa: E402
 
 from core.config import CONFIG_FILENAME  # noqa: E402
 from ui.settings import JsonSettings, create_settings  # noqa: E402
