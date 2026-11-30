@@ -36,9 +36,3 @@ def selected_binding() -> str:
 
 
 BINDING = selected_binding()
-
-
-def reexport(module_name: str) -> dict[str, object]:
-    """Return every public name of ``<binding>.<module_name>``."""
-    module = importlib.import_module(f"{BINDING}.{module_name}")
-    return {name: getattr(module, name) for name in dir(module) if not name.startswith("_")}

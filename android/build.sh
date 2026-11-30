@@ -64,10 +64,16 @@ for wheel in "$pyside_wheel" "$shiboken_wheel"; do
     fi
 done
 
-echo "==> Installing host PySide6 $PYSIDE_VERSION"
-"$PYTHON" -m pip install --quiet --disable-pip-version-check \
+echo "==> Installing the build toolchain (PySide6 $PYSIDE_VERSION)"
+venv="$here/build/venv"
+if [ ! -x "$venv/bin/python" ]; then
+    "$PYTHON" -m venv "$venv"
+fi
+py="$venv/bin/python"
+"$py" -m pip install --quiet --upgrade pip
+"$py" -m pip install --quiet --disable-pip-version-check \
     "PySide6==$PYSIDE_VERSION" jinja2 pkginfo tqdm "packaging==24.1"
-"$PYTHON" "$here/patch_deploy.py"
+"$py" "$here/patch_deploy.py"
 
 echo "==> Writing pysidedeploy.spec"
 sed -e "s|@WHEEL_PYSIDE@|$pyside_wheel|" \
@@ -79,7 +85,7 @@ echo "==> Building the APK ($ANDROID_ARCH)"
 cd "$app"
 # The tool swallows build errors, so the APK is verified below instead of
 # relying on its exit code.
-"$PYTHON" -m PySide6.scripts.android_deploy \
+"$venv/bin/pyside6-android-deploy" \
     --wheel-pyside="$pyside_wheel" \
     --wheel-shiboken="$shiboken_wheel" \
     ${NDK_PATH:+--ndk-path="$NDK_PATH"} \

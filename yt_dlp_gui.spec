@@ -34,6 +34,10 @@ if ffmpeg_license.is_file():
 excludes = [
     "tkinter",
     "_tkinter",
+    # qtcompat imports both bindings statically (for PyInstaller), but only
+    # the desktop one is installed on Windows and used at runtime.
+    "PySide6",
+    "shiboken6",
     "PyQt6.QtNetwork",
     "PyQt6.QtQml",
     "PyQt6.QtQuick",
