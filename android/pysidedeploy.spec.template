@@ -1,8 +1,3 @@
-# pyside6-android-deploy configuration (see `android/build.sh`).
-#
-# The build script fills in the wheel paths and the architecture. Only a
-# debug build is produced: it is a normal, sideloadable APK, while a release
-# build would produce an .aab for Google Play.
 [app]
 title = yt-dlp GUI
 input_file = main.py

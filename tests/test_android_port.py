@@ -139,3 +139,31 @@ def test_bundled_ytdlp_helpers_are_import_safe():
     # simply report that instead of raising.
     assert isinstance(ytdlp_available(), bool)
     assert isinstance(ytdlp_version(), str)
+
+
+def _patch_deploy_module():
+    import importlib.util
+    import pathlib
+
+    path = pathlib.Path(__file__).resolve().parent.parent / "android" / "patch_deploy.py"
+    spec = importlib.util.spec_from_file_location("ytdlp_gui_patch_deploy", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_patch_deploy_adds_permissions_package_name_and_extensions():
+    module = _patch_deploy_module()
+    source = "\n".join(
+        [
+            '        include_exts = f"{include_exts},qml,js"',
+            '        self.set_value("app", "package.name", pysidedeploy_config.title)',
+            '        self.set_value("app", "android.permissions", permissions)',
+        ]
+    )
+    patched = module.patch_source(source)
+    assert "android.permission.INTERNET" in patched
+    assert '"ytdlpgui"' in patched
+    assert "pem,txt,md" in patched
+    # Running the patch twice must not duplicate anything.
+    assert module.patch_source(patched) == patched

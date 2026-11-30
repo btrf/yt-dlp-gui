@@ -49,14 +49,15 @@ EXTENSIONS_PATCH = 'include_exts = f"{include_exts},qml,js,pem,txt,md"'
 def buildozer_source() -> Path:
     spec = importlib.util.find_spec("PySide6.scripts.android_deploy")
     if spec is None or not spec.origin:
-        raise SystemExit("error: pyside6-android-deploy is not installed")
+        raise SystemExit(
+            "error: pyside6-android-deploy is not installed "
+            "(it is only shipped in the Linux PySide6 wheel)"
+        )
     return Path(spec.origin).parent / "deploy_lib" / "android" / "buildozer.py"
 
 
-def main() -> int:
-    path = buildozer_source()
-    source = path.read_text(encoding="utf-8")
-
+def patch_source(source: str) -> str:
+    """Apply the replacements to the deploy tool's source (idempotent)."""
     replacements = (
         (PERMISSIONS_MARKER, PERMISSIONS_PATCH),
         (NAME_MARKER, NAME_PATCH),
@@ -68,13 +69,17 @@ def main() -> int:
         count = source.count(marker)
         if count != 1:
             raise SystemExit(
-                f"error: {path} no longer matches the expected source "
-                f"({count} occurrences of {marker!r}); "
+                "error: the pyside6-android-deploy source no longer matches the "
+                f"expected layout ({count} occurrences of {marker!r}); "
                 "update android/patch_deploy.py for this PySide6 version"
             )
         source = source.replace(marker, replacement)
+    return source
 
-    path.write_text(source, encoding="utf-8")
+
+def main() -> int:
+    path = buildozer_source()
+    path.write_text(patch_source(path.read_text(encoding="utf-8")), encoding="utf-8")
     print(f"==> Patched {path}")
     return 0
 
