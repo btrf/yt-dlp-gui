@@ -40,6 +40,11 @@ PERMISSIONS_PATCH = (
 NAME_MARKER = 'self.set_value("app", "package.name", pysidedeploy_config.title)'
 NAME_PATCH = f'self.set_value("app", "package.name", "{PACKAGE_NAME}")'
 
+# buildozer only packages a fixed set of file extensions, which would drop
+# certifi's CA bundle (``cacert.pem``) and the license/readme files.
+EXTENSIONS_MARKER = 'include_exts = f"{include_exts},qml,js"'
+EXTENSIONS_PATCH = 'include_exts = f"{include_exts},qml,js,pem,txt,md"'
+
 
 def buildozer_source() -> Path:
     spec = importlib.util.find_spec("PySide6.scripts.android_deploy")
@@ -55,6 +60,7 @@ def main() -> int:
     replacements = (
         (PERMISSIONS_MARKER, PERMISSIONS_PATCH),
         (NAME_MARKER, NAME_PATCH),
+        (EXTENSIONS_MARKER, EXTENSIONS_PATCH),
     )
     for marker, replacement in replacements:
         if replacement in source:
