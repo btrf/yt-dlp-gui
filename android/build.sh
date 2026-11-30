@@ -83,9 +83,13 @@ sed -e "s|@WHEEL_PYSIDE@|$pyside_wheel|" \
 
 echo "==> Building the APK ($ANDROID_ARCH)"
 cd "$app"
+# The deploy tool asks for confirmation unless VIRTUAL_ENV is set, and it
+# installs buildozer into the active interpreter.
+export VIRTUAL_ENV="$venv"
+export PATH="$venv/bin:$PATH"
 # The tool swallows build errors, so the APK is verified below instead of
 # relying on its exit code.
-"$venv/bin/pyside6-android-deploy" \
+pyside6-android-deploy \
     --wheel-pyside="$pyside_wheel" \
     --wheel-shiboken="$shiboken_wheel" \
     ${NDK_PATH:+--ndk-path="$NDK_PATH"} \

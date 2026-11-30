@@ -176,7 +176,12 @@ def load_config(
     if not is_writable_dir(download_path):
         candidates = [home_downloads(home)]
         if is_android():
-            candidates.append(os.path.join(launch_dir, "Downloads"))
+            private_downloads = os.path.join(launch_dir, "Downloads")
+            try:
+                os.makedirs(private_downloads, exist_ok=True)
+            except OSError:
+                pass
+            candidates.append(private_downloads)
         download_path = next(
             (candidate for candidate in candidates if is_writable_dir(candidate)), launch_dir
         )

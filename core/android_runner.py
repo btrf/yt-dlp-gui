@@ -158,7 +158,7 @@ class _Worker(QThread):
                 self.done.emit(1, False)
                 return
             with yt_dlp.YoutubeDL(opts) as ydl:
-                ydl.download(urls)
+                code = int(ydl.download(urls) or 0)
         except _Cancelled:
             cancelled = True
             code = 1
