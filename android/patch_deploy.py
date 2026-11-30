@@ -40,6 +40,11 @@ PERMISSIONS_PATCH = (
 NAME_MARKER = 'self.set_value("app", "package.name", pysidedeploy_config.title)'
 NAME_PATCH = f'self.set_value("app", "package.name", "{PACKAGE_NAME}")'
 
+# The tool derives the package domain from the title as well, which would give
+# "org.yt-dlp GUI" - not a valid Java package.
+DOMAIN_MARKER = 'f"org.{pysidedeploy_config.title}"'
+DOMAIN_PATCH = '"org.ytdlp"'
+
 # buildozer only packages a fixed set of file extensions, which would drop
 # certifi's CA bundle (``cacert.pem``) and the license/readme files.
 EXTENSIONS_MARKER = 'include_exts = f"{include_exts},qml,js"'
@@ -61,6 +66,7 @@ def patch_source(source: str) -> str:
     replacements = (
         (PERMISSIONS_MARKER, PERMISSIONS_PATCH),
         (NAME_MARKER, NAME_PATCH),
+        (DOMAIN_MARKER, DOMAIN_PATCH),
         (EXTENSIONS_MARKER, EXTENSIONS_PATCH),
     )
     for marker, replacement in replacements:
