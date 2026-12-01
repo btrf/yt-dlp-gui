@@ -160,6 +160,7 @@ def test_patch_deploy_adds_permissions_package_name_and_extensions():
             '        self.set_value("app", "package.name", pysidedeploy_config.title)',
             '        self.set_value("app", "package.domain",',
             '                       f"org.{pysidedeploy_config.title}")',
+            '        permissions = ", ".join(permissions)',
             '        self.set_value("app", "android.permissions", permissions)',
         ]
     )

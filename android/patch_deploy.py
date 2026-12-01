@@ -32,10 +32,12 @@ PERMISSIONS = {
 
 PACKAGE_NAME = "ytdlpgui"
 
-PERMISSIONS_MARKER = 'self.set_value("app", "android.permissions", permissions)'
+# ``permissions`` is a set of strings at this point and is joined into the
+# comma separated list buildozer expects, so the extra entries are merged in
+# before the join.
+PERMISSIONS_MARKER = 'permissions = ", ".join(permissions)'
 PERMISSIONS_PATCH = (
-    f"permissions.update({sorted(PERMISSIONS)!r})\n"
-    "        " + PERMISSIONS_MARKER
+    'permissions = ", ".join(sorted(set(permissions) | ' + repr(PERMISSIONS) + "))"
 )
 NAME_MARKER = 'self.set_value("app", "package.name", pysidedeploy_config.title)'
 NAME_PATCH = f'self.set_value("app", "package.name", "{PACKAGE_NAME}")'
