@@ -66,6 +66,7 @@ from core.config import AppConfig, is_android, is_writable_dir, save_config
 from core.file_log import FileLog
 from core.progress import ProgressUpdate, decode_line, split_lines
 from core.runner import create_runner, hide_console_window
+from core.url_input import extract_url
 from core.ytdlp_env import ytdlp_available, ytdlp_version
 from ui.dialogs import (
     AboutDialog,
@@ -1099,14 +1100,14 @@ class MainWindow(QMainWindow):
                 self, self.i18n.t("btn_clipboard"), self.i18n.t("clipboard_empty")
             )
             return
-        url = text.splitlines()[0].strip()
+        url = extract_url(text)
         if not url.lower().startswith(URL_PREFIXES):
             QMessageBox.warning(self, self.i18n.t("dlg_warning"), self.i18n.t("queue_invalid"))
             return
         self.add_url_to_queue(url)
 
     def add_current_url_to_queue(self) -> None:
-        url = self.url_entry.text().strip()
+        url = extract_url(self.url_entry.text())
         if not url:
             urls = self.url_list or []
             if len(urls) == 1:
@@ -1400,7 +1401,7 @@ class MainWindow(QMainWindow):
         if not text:
             QMessageBox.information(self, self.i18n.t("btn_clipboard"), self.i18n.t("clipboard_empty"))
             return
-        self.url_entry.setText(text.splitlines()[0].strip())
+        self.url_entry.setText(extract_url(text))
         self.url_entry.setFocus()
 
     def open_download_folder(self) -> None:
@@ -1497,6 +1498,9 @@ class MainWindow(QMainWindow):
         return os.path.join(directory, "yt-dlp-archive.txt")
 
     def start_download(self, url: str, playlist_items: str = "") -> bool:
+        # Users paste log lines as often as bare links; yt-dlp would reject the
+        # surrounding text, so only the link itself is passed on.
+        url = extract_url(url)
         if not self._check_ready(url):
             return False
         try:

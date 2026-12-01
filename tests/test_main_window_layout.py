@@ -317,6 +317,26 @@ def test_queue_context_menu_pastes_link_from_clipboard(tmp_path):
     window.close()
 
 
+def test_pasting_a_log_line_keeps_only_the_link(tmp_path):
+    window = make_window(tmp_path)
+    QApplication.clipboard().setText(
+        "[youtube] Extracting URL: https://www.youtube.com/watch?v=zeFI3Meskto"
+    )
+    window.paste_url_from_clipboard()
+    assert window.url_entry.text() == "https://www.youtube.com/watch?v=zeFI3Meskto"
+    window.close()
+
+
+def test_queue_normalizes_a_pasted_log_line(tmp_path):
+    window = make_window(tmp_path)
+    window.url_entry.setText(
+        "utube] Extracting URL: https://www.youtube.com/watch?v=zeFI3Meskto"
+    )
+    window.add_current_url_to_queue()
+    assert window._queue_urls() == ["https://www.youtube.com/watch?v=zeFI3Meskto"]
+    window.close()
+
+
 def test_queue_save_button_writes_links_to_file(tmp_path, monkeypatch):
     from ui import main_window as main_window_module
 

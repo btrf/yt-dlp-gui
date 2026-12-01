@@ -7,6 +7,38 @@ from ui.main_window import (
     _quote,
     read_url_file,
 )
+from core.url_input import extract_url
+
+
+def test_extract_url_keeps_a_bare_link():
+    assert extract_url("  https://youtu.be/abc?t=5  ") == "https://youtu.be/abc?t=5"
+
+
+def test_extract_url_takes_the_link_out_of_a_log_line():
+    # Copying from the log panel is the normal way to re-use a link on Android.
+    line = "[youtube] Extracting URL: https://www.youtube.com/watch?v=zeFI3Meskto"
+    assert extract_url(line) == "https://www.youtube.com/watch?v=zeFI3Meskto"
+
+
+def test_extract_url_survives_a_selection_that_starts_mid_word():
+    # Text selection on a phone easily loses the first characters; the link
+    # itself must still be found.
+    text = "utube] Extracting URL: https://www.youtube.com/watch?v=zeFI3Meskto"
+    assert extract_url(text) == "https://www.youtube.com/watch?v=zeFI3Meskto"
+
+
+def test_extract_url_trims_punctuation_around_the_link():
+    assert extract_url('See "(https://example.com/a?b=1)".') == "https://example.com/a?b=1"
+
+
+def test_extract_url_uses_the_first_line_with_a_link():
+    text = "no link here\nhttps://example.com/1\nhttps://example.com/2"
+    assert extract_url(text) == "https://example.com/1"
+
+
+def test_extract_url_keeps_shortcuts_that_are_not_links():
+    # yt-dlp accepts search shortcuts, so plain text must not be mangled.
+    assert extract_url(" ytsearch5:cats ") == "ytsearch5:cats"
 
 
 def test_read_url_file_skips_comments_and_bom(tmp_path):
