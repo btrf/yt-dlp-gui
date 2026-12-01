@@ -93,6 +93,11 @@ Android differences:
 - downloads go to `/storage/emulated/0/Download` when the app has "All files
   access", otherwise to the app's private `Downloads` folder;
 - yt-dlp is updated together with the app, the update action only explains that;
+- ffmpeg ships inside the arm64 APK and is unpacked next to the native
+  libraries, so video and audio streams are merged into the requested quality;
+- there is no JavaScript runtime, so YouTube serves separate video/audio
+  streams; older or simulator builds without ffmpeg fall back to the muxed
+  360p stream;
 - tray icon, desktop notifications and `--cookies-from-browser` are not available.
 
 ## Development

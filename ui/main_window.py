@@ -2031,6 +2031,8 @@ class MainWindow(QMainWindow):
         if not self.config.ffmpeg_path:
             # Not an error: the runner falls back to a progressive stream.
             self._log_event(self.i18n.t("android_no_ffmpeg"))
+        elif announce:
+            self._log_event(self.i18n.t("android_ffmpeg_ok"))
 
         self._ytdlp_ok = available
         self.download_btn.setEnabled(available)

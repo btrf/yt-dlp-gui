@@ -264,6 +264,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "ffmpeg is not bundled: downloads use a single progressive stream "
             "and audio is not converted."
         ),
+        "android_ffmpeg_ok": (
+            "Bundled ffmpeg found: video and audio are merged, up to the "
+            "selected quality."
+        ),
         "ytdlp_version": "yt-dlp {version}",
         "ytdlp_version_unknown": "yt-dlp: version unknown",
         "ffmpeg_version": "FFmpeg {version}",
@@ -530,6 +534,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "android_no_ffmpeg": (
             "ffmpeg не встроен: загрузка идёт одним progressive-потоком, "
             "аудио не конвертируется."
+        ),
+        "android_ffmpeg_ok": (
+            "Встроенный ffmpeg найден: видео и аудио объединяются, "
+            "доступно выбранное качество."
         ),
         "ytdlp_version": "yt-dlp {version}",
         "ytdlp_version_unknown": "yt-dlp: версия неизвестна",

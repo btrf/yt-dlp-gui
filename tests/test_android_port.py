@@ -217,6 +217,35 @@ def test_android_private_dir_prefers_p4a_variable(monkeypatch, tmp_path):
     assert config.android_private_dir() == str(tmp_path)
 
 
+def test_android_executable_is_probed_once(monkeypatch, tmp_path):
+    # A bundled ffmpeg that starts is linked into the private dir. Probing it
+    # costs a process launch, so the result is cached for the whole run.
+    calls: list[str] = []
+    monkeypatch.setattr(config, "_ANDROID_EXECUTABLES", {})
+    monkeypatch.setattr(config, "_link_android_executable", lambda name: str(tmp_path / name))
+    monkeypatch.setattr(
+        config, "_executable_starts", lambda path: calls.append(path) or True
+    )
+    assert config.android_executable("ffmpeg") == str(tmp_path / "ffmpeg")
+    assert config.android_executable("ffmpeg") == str(tmp_path / "ffmpeg")
+    assert calls == [str(tmp_path / "ffmpeg")]
+
+
+def test_android_executable_rejects_a_broken_bundle(monkeypatch):
+    # Android may refuse to exec the file (wrong page size, corrupted lib), in
+    # which case the app must fall back to the progressive download path
+    # instead of handing a dead binary to yt-dlp.
+    monkeypatch.setattr(config, "_ANDROID_EXECUTABLES", {})
+    monkeypatch.setattr(config, "_link_android_executable", lambda name: "/data/app/bin/" + name)
+    monkeypatch.setattr(config, "_executable_starts", lambda path: False)
+    assert config.android_executable("ffmpeg") == ""
+    assert config.android_executable("ffmpeg") == ""
+
+
+def test_executable_starts_survives_a_missing_file(tmp_path):
+    assert config._executable_starts(str(tmp_path / "missing")) is False
+
+
 def test_bundled_ytdlp_helpers_are_import_safe():
     # yt-dlp is not installed in the desktop test environment; the helpers must
     # simply report that instead of raising.
@@ -224,15 +253,44 @@ def test_bundled_ytdlp_helpers_are_import_safe():
     assert isinstance(ytdlp_version(), str)
 
 
-def _patch_deploy_module():
+def _load_script(name: str):
     import importlib.util
     import pathlib
 
-    path = pathlib.Path(__file__).resolve().parent.parent / "android" / "patch_deploy.py"
-    spec = importlib.util.spec_from_file_location("ytdlp_gui_patch_deploy", path)
+    path = pathlib.Path(__file__).resolve().parent.parent / "android" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"ytdlp_gui_{name}", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _patch_deploy_module():
+    return _load_script("patch_deploy")
+
+
+def test_add_ffmpeg_bundles_tools_without_touching_other_entries(tmp_path):
+    import zipfile
+
+    module = _load_script("add_ffmpeg")
+    apk = tmp_path / "in.apk"
+    with zipfile.ZipFile(apk, "w") as archive:
+        archive.writestr("AndroidManifest.xml", b"manifest")
+        archive.writestr("lib/arm64-v8a/libpython3.10.so", b"python")
+
+    ffmpeg = tmp_path / "ffmpeg"
+    ffmpeg.write_bytes(b"\x7fELF-ffmpeg")
+    ffprobe = tmp_path / "ffprobe"
+    ffprobe.write_bytes(b"\x7fELF-ffprobe")
+    out = tmp_path / "out.apk"
+
+    count = module.add_tools(apk, "arm64-v8a", {"ffmpeg": ffmpeg, "ffprobe": ffprobe}, out)
+    assert count == 2
+    with zipfile.ZipFile(out) as archive:
+        names = set(archive.namelist())
+        assert "AndroidManifest.xml" in names
+        assert "lib/arm64-v8a/libpython3.10.so" in names
+        assert archive.read("lib/arm64-v8a/libffmpeg.so") == b"\x7fELF-ffmpeg"
+        assert archive.read("lib/arm64-v8a/libffprobe.so") == b"\x7fELF-ffprobe"
 
 
 def test_patch_deploy_adds_permissions_package_name_and_extensions():

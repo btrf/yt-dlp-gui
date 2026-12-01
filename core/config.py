@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -57,8 +58,24 @@ def android_executable(name: str) -> str:
     Android 10+ refuses to execute files from the app's data directory, but
     libraries unpacked from the APK stay executable. A symlink in the private
     directory points at the real file in the native library directory, which
-    Android does allow to run. Returns ``""`` when the tool is not bundled.
+    Android does allow to run. Returns ``""`` when the tool is not bundled or
+    cannot be started at all.
     """
+    if name in _ANDROID_EXECUTABLES:
+        return _ANDROID_EXECUTABLES[name]
+    path = _link_android_executable(name)
+    if path and not _executable_starts(path):
+        path = ""
+    _ANDROID_EXECUTABLES[name] = path
+    return path
+
+
+# Bundled tools are probed once per run; starting them costs far less than
+# letting yt-dlp fail in the middle of a download.
+_ANDROID_EXECUTABLES: dict[str, str] = {}
+
+
+def _link_android_executable(name: str) -> str:
     lib_dir = android_native_lib_dir()
     if not lib_dir:
         return ""
@@ -74,6 +91,20 @@ def android_executable(name: str) -> str:
     except OSError:
         return ""
     return target
+
+
+def _executable_starts(path: str) -> bool:
+    """Check that a bundled tool runs, i.e. that Android allows the exec."""
+    try:
+        result = subprocess.run(
+            [path, "-version"],
+            capture_output=True,
+            timeout=20,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
 
 
 @dataclass

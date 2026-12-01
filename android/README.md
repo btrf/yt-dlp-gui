@@ -7,7 +7,7 @@ differ on Android:
 |---|---|---|
 | Qt binding | PyQt6 | PySide6 (`qtcompat/` hides the difference) |
 | yt-dlp | bundled `yt-dlp.exe` started with `QProcess` | Python package, driven in-process by `core/android_runner.py` |
-| ffmpeg | bundled `ffmpeg.exe` | optional, see below |
+| ffmpeg | bundled `ffmpeg.exe` | bundled as `libffmpeg.so` (arm64), see below |
 | settings | next to the executable | app-private directory |
 
 ## Requirements
@@ -54,7 +54,10 @@ The APK is written to `dist/yt-dlp-gui-<arch>.apk` and can be installed with
 3. `android/patch_deploy.py` patches the installed deploy tool so the APK gets
    the network and storage permissions, a valid package name
    (`org.ytdlp.ytdlpgui`) and the `.pem`/`.txt` extensions certifi needs.
-4. The generated APK is copied to `dist/`.
+4. ffmpeg and ffprobe are added to the arm64 APK as `lib*.so` (see below) and
+   the APK is aligned and signed with a debug key, because adding files
+   invalidates the signature of the deployed one.
+5. The finished APK is copied to `dist/`.
 
 ## Storage
 
@@ -66,23 +69,26 @@ falls back to its private `Downloads` folder; the log tells which path is used.
 ## ffmpeg
 
 Merging separate video/audio streams, audio conversion and SponsorBlock cuts
-need an ffmpeg binary, which is not bundled yet. Without it the app downloads
-a single progressive stream and skips those post-processing steps —
-`core/android_runner.py` removes the flags automatically.
+need an ffmpeg binary. `android/build.sh` bundles one for the arm64 build: the
+prebuilt static aarch64 binaries (ffmpeg 9.0, LGPL, NDK r28, 16 KB page size)
+are downloaded with their sha256 pinned and added by `android/add_ffmpeg.py` as
+`lib/arm64-v8a/libffmpeg.so` and `libffprobe.so`. They are stored as `lib*.so`
+because Android only executes files that the installer unpacked into the app's
+native library folder; `core/config.py` symlinks them back into the private
+directory and passes `--ffmpeg-location` to yt-dlp.
 
-There is no JavaScript runtime in the APK either, so YouTube only serves
-separate video and audio streams to its default clients and the progressive
-format would be missing. The adaptation therefore pins
-`youtube:player_client=android`, which still returns the muxed 360p MP4
-(`format 18`) over plain https. That is the quality limit until ffmpeg or a JS
-runtime ships with the app; `android_vr` also has this format but needs a PO
-token and answers 403.
+`core/config.py` starts each bundled tool once (`-version`) before using it. If
+that fails — for example when the APK was built without the binaries — the app
+falls back to the old behaviour: `core/android_runner.py` removes the
+post-processing flags and downloads a single progressive stream instead.
 
-To bundle ffmpeg, place static arm64 builds in the APK's native library folder
-as `libffmpeg.so` and `libffprobe.so` (Android only executes files unpacked
-from the APK) and add them through buildozer's `android.add_libs_arm64_v8a`.
-`core/config.py` then creates the symlinks yt-dlp needs and passes
-`--ffmpeg-location` automatically.
+The APK carries no JavaScript runtime, so YouTube serves only separate video
+and audio streams to its default clients. With ffmpeg those are merged, which
+restores the selected quality (verified: 1080p AVC1 video plus opus audio over
+plain https, no PO tokens). In the fallback path the format selector would find
+nothing, so the runner pins `youtube:player_client=android`, whose muxed 360p
+MP4 (`format 18`) works without ffmpeg; `android_vr` has the same format but
+needs a PO token and answers 403.
 
 ## Tests
 

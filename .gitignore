@@ -58,6 +58,9 @@ dist/
 # Large binaries (download separately to bin/)
 bin/*.exe
 
+# Prebuilt Android ffmpeg is downloaded by android/build.sh (sha256-pinned)
+third_party/ffmpeg/
+
 # Log files
 *.log
 

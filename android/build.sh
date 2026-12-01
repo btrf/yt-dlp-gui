@@ -24,6 +24,35 @@ WHEEL_TAG="${WHEEL_TAG:-cp310-abi3}"
 QT_BASE="${QT_BASE:-https://download.qt.io/official_releases/QtForPython}"
 PYTHON="${PYTHON:-python3}"
 
+# Static aarch64 ffmpeg 9.0 build for Android (LGPL, 16 KB page size, NDK r28).
+FFMPEG_BASE="${FFMPEG_BASE:-https://raw.githubusercontent.com/hzw1199/Android-FFmpeg-Prebuilt/main/ffmpeg-9.0/bin}"
+FFMPEG_SHA256="${FFMPEG_SHA256:-9085507b0dc32643b4d6d084a7e7d3469ef17907a7ba15c22d3997ed09c932aa}"
+FFPROBE_SHA256="${FFPROBE_SHA256:-d8e929fcb2b3b5a1a7c8dc234f6d98834eaf8ff2ce408a85060a470b243e0bb5}"
+
+# The APK is rewritten to carry the bundled tools, so it has to be signed again.
+sign_apk() {
+    local unsigned="$1" signed="$2" sdk build_tools keystore
+    sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/.buildozer/android/platform/android-sdk}}"
+    build_tools="$(ls -d "$sdk"/build-tools/* 2>/dev/null | sort -V | tail -n 1)"
+    if [ -z "$build_tools" ] || [ ! -x "$build_tools/apksigner" ]; then
+        echo "error: apksigner not found under $sdk/build-tools" >&2
+        exit 1
+    fi
+    keystore="$here/build/debug.keystore"
+    if [ ! -f "$keystore" ]; then
+        keytool -genkeypair -keystore "$keystore" -storepass android \
+            -keypass android -alias androiddebugkey \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000 >/dev/null 2>&1
+    fi
+    echo "==> Aligning and signing"
+    "$build_tools/zipalign" -p -f 4 "$unsigned" "$signed.aligned"
+    "$build_tools/apksigner" sign --ks "$keystore" --ks-pass pass:android \
+        --key-pass pass:android --ks-key-alias androiddebugkey \
+        --out "$signed" "$signed.aligned"
+    rm -f "$signed.aligned"
+}
+
 if [ "$(uname -s)" != "Linux" ]; then
     echo "error: pyside6-android-deploy only runs on Linux hosts (use WSL or Docker)" >&2
     exit 1
@@ -106,5 +135,32 @@ if [ -z "$apk" ]; then
 fi
 
 target="$dist/yt-dlp-gui-$ANDROID_ARCH.apk"
-cp "$apk" "$target"
+
+# ffmpeg and ffprobe are bundled as lib*.so in the native library folder so the
+# installer leaves them executable (see android/add_ffmpeg.py). Only the arm64
+# builds get them: the prebuilt binaries are aarch64-only.
+if [ "$ANDROID_ARCH" = "aarch64" ]; then
+    echo "==> Bundling ffmpeg"
+    ffmpeg_dir="$here/build/ffmpeg"
+    mkdir -p "$ffmpeg_dir"
+    fetch_tool() {
+        local name="$1" sha="$2" out="$ffmpeg_dir/$1"
+        if [ -f "$out" ] && echo "$sha  $out" | sha256sum -c --quiet -; then
+            return
+        fi
+        curl -fL --retry 5 --retry-delay 5 --continue-at - --progress-bar \
+            -o "$out" "$FFMPEG_BASE/$name"
+        echo "$sha  $out" | sha256sum -c --quiet -
+    }
+    fetch_tool ffmpeg "$FFMPEG_SHA256"
+    fetch_tool ffprobe "$FFPROBE_SHA256"
+    python3 "$here/add_ffmpeg.py" "$apk" arm64-v8a \
+        --tool "ffmpeg=$ffmpeg_dir/ffmpeg" \
+        --tool "ffprobe=$ffmpeg_dir/ffprobe" \
+        --out "$here/build/bundled.apk"
+    apk="$here/build/bundled.apk"
+    sign_apk "$apk" "$target"
+else
+    cp "$apk" "$target"
+fi
 echo "==> APK: $target"
