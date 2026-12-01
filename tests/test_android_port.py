@@ -68,6 +68,85 @@ def test_adapt_without_ffmpeg_keeps_audio_download_as_is():
     assert "-f" not in adapted
 
 
+def test_split_parsed_options_accepts_ytdlp_2026_namedtuple():
+    from collections import namedtuple
+
+    from core.android_runner import split_parsed_options
+
+    # yt-dlp >= 2026.10: (parser, options, urls, ydl_opts)
+    parsed = namedtuple("ParsedOptions", "parser options urls ydl_opts")(
+        object(), object(), ["https://example.com/video"], {"format": "b"}
+    )
+    opts, urls = split_parsed_options(parsed)
+    assert opts == {"format": "b"}
+    assert urls == ["https://example.com/video"]
+    # A copy is returned so adding hooks cannot leak into the parsed record.
+    opts["logger"] = "hook"
+    assert parsed.ydl_opts == {"format": "b"}
+
+
+def test_split_parsed_options_accepts_legacy_tuple():
+    from types import SimpleNamespace
+
+    from core.android_runner import split_parsed_options
+
+    # Older yt-dlp: (parser, opts, urls), where opts is already the dict.
+    opts, urls = split_parsed_options(
+        (object(), {"format": "b"}, ("https://example.com/video",))
+    )
+    assert opts == {"format": "b"}
+    assert urls == ["https://example.com/video"]
+
+    # A namespace is accepted too, in case a wrapper returns one.
+    opts, urls = split_parsed_options((object(), SimpleNamespace(format="b"), []))
+    assert opts == {"format": "b"}
+    assert urls == []
+
+
+def test_parse_command_drops_the_executable_for_new_ytdlp():
+    from collections import namedtuple
+
+    from core.android_runner import parse_command
+
+    class Module:
+        def __init__(self):
+            self.calls = []
+
+        def parse_options(self, argv):
+            self.calls.append(list(argv))
+            return namedtuple("ParsedOptions", "parser options urls ydl_opts")(
+                object(), object(), ["URL"], {"format": "b"}
+            )
+
+    module = Module()
+    opts, urls = parse_command(module, ["yt-dlp", "-o", "out.%(ext)s", "URL"])
+    assert module.calls == [["-o", "out.%(ext)s", "URL"]]
+    assert urls == ["URL"]
+    assert opts == {"format": "b"}
+
+
+def test_parse_command_keeps_the_executable_for_legacy_ytdlp():
+    from core.android_runner import parse_command
+
+    class Module:
+        def __init__(self):
+            self.calls = []
+
+        def parse_options(self, argv):
+            self.calls.append(list(argv))
+            return object(), {"format": "b"}, ["URL"]
+
+    module = Module()
+    opts, urls = parse_command(module, ["yt-dlp", "-o", "out.%(ext)s", "URL"])
+    # The legacy call is retried with the untrimmed line, which it handles.
+    assert module.calls == [
+        ["-o", "out.%(ext)s", "URL"],
+        ["yt-dlp", "-o", "out.%(ext)s", "URL"],
+    ]
+    assert urls == ["URL"]
+    assert opts == {"format": "b"}
+
+
 def test_progress_from_hook_reports_percent_and_speed():
     update = progress_from_hook(
         {

@@ -30,6 +30,33 @@ class _Cancelled(Exception):
     """Raised inside a progress hook to abort a download."""
 
 
+def split_parsed_options(parsed: object) -> tuple[dict, list[str]]:
+    """Split a ``yt_dlp.parse_options`` result into options and URLs.
+
+    yt-dlp 2026.10 changed the return value from a ``(parser, opts, urls)``
+    tuple to a ``ParsedOptions`` namedtuple that also carries ``ydl_opts``, the
+    mapping ``YoutubeDL`` expects (``opts`` itself is now only a namespace for
+    the command-line side). Both shapes are accepted so the APK keeps working
+    when the bundled yt-dlp moves in either direction.
+    """
+    urls = getattr(parsed, "urls", None)
+    ydl_opts = getattr(parsed, "ydl_opts", None)
+    if isinstance(ydl_opts, dict):
+        return dict(ydl_opts), [str(url) for url in (urls or [])]
+    if urls is not None:
+        return _as_options_dict(getattr(parsed, "options", None)), [
+            str(url) for url in urls or []
+        ]
+    _parser, opts, legacy_urls = parsed  # type: ignore[misc]
+    return _as_options_dict(opts), [str(url) for url in legacy_urls or []]
+
+
+def _as_options_dict(opts: object) -> dict:
+    if isinstance(opts, dict):
+        return dict(opts)
+    return dict(vars(opts))
+
+
 def strip_process_flags(argv: list[str]) -> list[str]:
     """Drop console-only flags from a command built by ``build_command``."""
     result: list[str] = []
@@ -111,6 +138,22 @@ def adapt_for_missing_ffmpeg(argv: list[str]) -> list[str]:
     return cleaned
 
 
+def parse_command(yt_dlp_module: object, argv: list[str]) -> tuple[dict, list[str]]:
+    """Run ``yt_dlp.parse_options`` on an argv built by ``build_command``.
+
+    ``build_command`` starts the list with the executable name. yt-dlp 2026.10
+    switched ``parse_options`` to accept arguments only (earlier releases
+    dropped the program name themselves), so the first entry is trimmed here
+    and older releases get the untrimmed command line back.
+    """
+    has_executable = bool(argv) and not argv[0].startswith("-")
+    args = argv[1:] if has_executable else list(argv)
+    parsed = yt_dlp_module.parse_options(args)
+    if hasattr(parsed, "ydl_opts"):
+        return split_parsed_options(parsed)
+    return split_parsed_options(yt_dlp_module.parse_options(list(argv)))
+
+
 class _Worker(QThread):
     """Runs one ``yt_dlp.YoutubeDL`` session and reports through signals."""
 
@@ -149,7 +192,7 @@ class _Worker(QThread):
                     "ffmpeg not found: using a single progressive stream "
                     "(no merging, no audio conversion)"
                 )
-            _parser, opts, urls = yt_dlp.parse_options(self._argv)
+            opts, urls = parse_command(yt_dlp, self._argv)
             opts["logger"] = _Logger(self)
             opts["progress_hooks"] = [self._on_progress]
             opts["noprogress"] = True
