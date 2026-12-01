@@ -14,7 +14,9 @@ differ on Android:
 
 `pyside6-android-deploy` only runs on a **Linux x86_64** host with Python
 3.10+ and JDK 17. On Windows use Docker or WSL; the GitHub workflow
-`.github/workflows/android.yml` builds the APK on every `v*` tag.
+`.github/workflows/android.yml` builds the APK on every `v*` tag and can be
+started by hand from the Actions tab (Android APK → Run workflow) once the
+workflow is on the default branch.
 
 The first build downloads the Android SDK, the NDK and the PySide6 Android
 wheels (several GB), so it takes a long time. Later builds reuse
@@ -50,7 +52,8 @@ The APK is written to `dist/yt-dlp-gui-<arch>.apk` and can be installed with
    `android/build/app/vendor`, because python-for-android only installs its
    own requirement list. `main.py` adds that directory to `sys.path`.
 3. `android/patch_deploy.py` patches the installed deploy tool so the APK gets
-   the network permissions and a valid package name (`ytdlpgui`).
+   the network and storage permissions, a valid package name
+   (`org.ytdlp.ytdlpgui`) and the `.pem`/`.txt` extensions certifi needs.
 4. The generated APK is copied to `dist/`.
 
 ## Storage

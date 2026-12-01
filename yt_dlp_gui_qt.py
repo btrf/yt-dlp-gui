@@ -26,10 +26,12 @@ from version import APP_VERSION
 
 def find_icon_path() -> str:
     launch_dir, resource_dir = default_dirs()
+    names = ("yt-dlp-gui.ico", "icon.png")
     for directory in (resource_dir, launch_dir):
-        candidate = os.path.join(directory, "yt-dlp-gui.ico")
-        if os.path.isfile(candidate):
-            return candidate
+        for name in names:
+            candidate = os.path.join(directory, name)
+            if os.path.isfile(candidate):
+                return candidate
     return ""
 
 
