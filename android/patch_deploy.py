@@ -6,7 +6,9 @@ through ``pysidedeploy.spec``:
 * Android permissions are derived only from Qt's own dependency manifests,
   so the app would not be allowed to use the network;
 * the buildozer package name is copied from the window title, but a launcher
-  label with spaces and a dash is not a valid Java package name.
+  label with spaces and a dash is not a valid Java package name;
+* buildozer does not accept the SDK licenses, so sdkmanager skips the
+  build-tools packages and the build dies with "Aidl not found".
 
 The patch is applied to the installed copy inside the build environment, is
 idempotent, and fails loudly when the upstream source changes, so a PySide6
@@ -52,6 +54,18 @@ DOMAIN_PATCH = '"org.ytdlp"'
 EXTENSIONS_MARKER = 'include_exts = f"{include_exts},qml,js"'
 EXTENSIONS_PATCH = 'include_exts = f"{include_exts},qml,js,pem,txt,md"'
 
+# buildozer installs the SDK build-tools through sdkmanager. Unless the
+# licenses are auto-accepted it leaves every prompt unanswered and silently
+# skips the packages, which later fails with "Aidl not found". The option is
+# commented out in buildozer's default.spec, so ``set_value`` would ignore it
+# and the parser has to be written to directly.
+ARCH_MARKER = 'self.set_value("app", "android.archs", pysidedeploy_config.arch)'
+ARCH_PATCH = (
+    ARCH_MARKER
+    + "\n"
+    + '        self.parser.set("app", "android.accept_sdk_license", "True")'
+)
+
 
 def buildozer_source() -> Path:
     spec = importlib.util.find_spec("PySide6.scripts.android_deploy")
@@ -70,6 +84,7 @@ def patch_source(source: str) -> str:
         (NAME_MARKER, NAME_PATCH),
         (DOMAIN_MARKER, DOMAIN_PATCH),
         (EXTENSIONS_MARKER, EXTENSIONS_PATCH),
+        (ARCH_MARKER, ARCH_PATCH),
     )
     for marker, replacement in replacements:
         if replacement in source:

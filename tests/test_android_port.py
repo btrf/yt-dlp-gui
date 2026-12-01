@@ -162,6 +162,7 @@ def test_patch_deploy_adds_permissions_package_name_and_extensions():
             '                       f"org.{pysidedeploy_config.title}")',
             '        permissions = ", ".join(permissions)',
             '        self.set_value("app", "android.permissions", permissions)',
+            '        self.set_value("app", "android.archs", pysidedeploy_config.arch)',
         ]
     )
     patched = module.patch_source(source)
@@ -169,5 +170,6 @@ def test_patch_deploy_adds_permissions_package_name_and_extensions():
     assert '"ytdlpgui"' in patched
     assert '"org.ytdlp"' in patched
     assert "pem,txt,md" in patched
+    assert 'self.parser.set("app", "android.accept_sdk_license", "True")' in patched
     # Running the patch twice must not duplicate anything.
     assert module.patch_source(patched) == patched
