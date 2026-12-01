@@ -67,8 +67,16 @@ falls back to its private `Downloads` folder; the log tells which path is used.
 
 Merging separate video/audio streams, audio conversion and SponsorBlock cuts
 need an ffmpeg binary, which is not bundled yet. Without it the app downloads
-a single progressive stream (usually 720p, MP4) and skips those post-processing
-steps — `core/android_runner.py` removes the flags automatically.
+a single progressive stream and skips those post-processing steps —
+`core/android_runner.py` removes the flags automatically.
+
+There is no JavaScript runtime in the APK either, so YouTube only serves
+separate video and audio streams to its default clients and the progressive
+format would be missing. The adaptation therefore pins
+`youtube:player_client=android`, which still returns the muxed 360p MP4
+(`format 18`) over plain https. That is the quality limit until ffmpeg or a JS
+runtime ships with the app; `android_vr` also has this format but needs a PO
+token and answers 403.
 
 To bundle ffmpeg, place static arm64 builds in the APK's native library folder
 as `libffmpeg.so` and `libffprobe.so` (Android only executes files unpacked

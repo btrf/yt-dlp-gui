@@ -49,7 +49,10 @@ def test_adapt_without_ffmpeg_uses_a_progressive_stream():
         "https://example.com/video",
     ]
     adapted = adapt_for_missing_ffmpeg(argv)
-    assert adapted[-2:] == ["-f", "b[ext=mp4]/b"]
+    fmt_index = adapted.index("-f")
+    assert adapted[fmt_index + 1] == "b[ext=mp4]/b"
+    args_index = adapted.index("--extractor-args")
+    assert adapted[args_index + 1] == "youtube:player_client=android"
     assert "--merge-output-format" not in adapted
     assert "--embed-metadata" not in adapted
     assert "--sponsorblock-remove" not in adapted
@@ -66,6 +69,7 @@ def test_adapt_without_ffmpeg_keeps_audio_download_as_is():
     assert "mp3" not in adapted
     # No video format is forced: yt-dlp keeps the best audio-only stream.
     assert "-f" not in adapted
+    assert "--extractor-args" not in adapted
 
 
 def test_split_parsed_options_accepts_ytdlp_2026_namedtuple():

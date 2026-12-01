@@ -100,6 +100,13 @@ _FFMPEG_FLAGS_WITHOUT_VALUE = (
 # the result without extra codecs.
 _PROGRESSIVE_FORMAT = "b[ext=mp4]/b"
 
+# Without a JavaScript runtime YouTube serves only separate video and audio
+# streams to its default clients, so ``b`` matches nothing. The ``android``
+# client still returns the muxed 360p ``18`` format over plain https, which is
+# the only complete download available without ffmpeg (``android_vr`` has the
+# same format but needs a PO token and answers 403).
+_ANDROID_CLIENT_ARGS = "youtube:player_client=android"
+
 
 def adapt_for_missing_ffmpeg(argv: list[str]) -> list[str]:
     """Remove post-processing that cannot work without an ffmpeg binary.
@@ -135,6 +142,8 @@ def adapt_for_missing_ffmpeg(argv: list[str]) -> list[str]:
         index += 1
     if wants_video:
         cleaned.extend(["-f", _PROGRESSIVE_FORMAT])
+        if not any(arg == "--extractor-args" for arg in cleaned):
+            cleaned.extend(["--extractor-args", _ANDROID_CLIENT_ARGS])
     return cleaned
 
 
