@@ -3,8 +3,6 @@ name: Android APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - android-apk
     tags:
       - "v*"
 
